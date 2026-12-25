@@ -53,6 +53,7 @@
     "hjem": {
       "inputs": {
         "nixpkgs": [
+          "llm-agents",
           "nixpkgs"
         ]
       },
@@ -74,9 +75,7 @@
       "inputs": {
         "bun2nix": "bun2nix",
         "flake-parts": "flake-parts",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
+        "nixpkgs": "nixpkgs",
         "systems": "systems"
       },
       "locked": {
@@ -95,16 +94,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1798010545,
-        "narHash": "sha256-jneF8DHrMAZw1V1/2tugl7R3mVZnvulzS6WQWTnAltw=",
+        "lastModified": 1798117420,
+        "narHash": "sha256-3JbMOm22c9+edqJPdHHyrNy2zn7h1H2W5NJuYBT8C/M=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "46e47a6f836f08efdcdf43976d6344797d294d8a",
+        "rev": "c6886d43ba48ee635b6fdd0959ce725b4d72efd2",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixpkgs-26.11",
+        "ref": "nixpkgs-unstable",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -112,8 +111,7 @@
     "root": {
       "inputs": {
         "hjem": "hjem",
-        "llm-agents": "llm-agents",
-        "nixpkgs": "nixpkgs"
+        "llm-agents": "llm-agents"
       }
     },
     "systems": {
