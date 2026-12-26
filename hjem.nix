@@ -7,12 +7,18 @@
   ...
 }:
 let
+  inherit (config.agents) extraInstructions;
   instructions = pkgs.writeText "AGENTS.md" (
-    lib.concatStringsSep "\n" (
-      [ (builtins.readFile ./AGENTS.global.md) ]
-      ++ lib.optional (config.agents.extraInstructions != "") config.agents.extraInstructions
-    )
+    builtins.readFile ./AGENTS.global.md
+    + lib.optionalString (extraInstructions != "") "\n${extraInstructions}"
   );
+
+  # Link entries individually so Orca and the agents can add their own alongside them.
+  linkEntries =
+    source: target:
+    lib.mapAttrs' (name: _: lib.nameValuePair "${target}/${name}" { source = source + "/${name}"; }) (
+      builtins.readDir source
+    );
 in
 {
   imports = [ ./pi ];
@@ -50,17 +56,8 @@ in
         (_: {
           source = instructions;
         })
-      # Link each skill on its own, as Orca and the agents add skills next to them.
-      // lib.listToAttrs (
-        lib.mapCartesianProduct
-          ({ dir, name }: lib.nameValuePair "${dir}/skills/${name}" { source = "${./skills + "/${name}"}"; })
-          {
-            dir = [
-              ".agents"
-              ".claude"
-            ];
-            name = lib.attrNames (builtins.readDir ./skills);
-          }
-      );
+      // linkEntries ./skills ".agents/skills"
+      // linkEntries ./skills ".claude/skills"
+      // linkEntries ./pi/extensions ".pi/agent/extensions";
   };
 }

@@ -1,5 +1,5 @@
-# Hjem module with the settings, packages and extensions of Pi.
-{ lib, pkgs, ... }:
+# Hjem module with the settings and packages of Pi.
+{ pkgs, ... }:
 let
   # Pi loads local packages from their path, so it installs nothing at runtime.
   # Only works for packages without runtime dependencies.
@@ -39,11 +39,7 @@ let
   };
 in
 {
-  files = {
-    ".pi/agent/settings.json".source = (pkgs.formats.json { }).generate "pi-settings.json" settings;
-  }
-  # Link each extension on its own, as Orca adds extensions next to them.
-  // lib.mapAttrs' (
-    name: _: lib.nameValuePair ".pi/agent/extensions/${name}" { source = ./extensions + "/${name}"; }
-  ) (builtins.readDir ./extensions);
+  files.".pi/agent/settings.json".source =
+    (pkgs.formats.json { }).generate "pi-settings.json"
+      settings;
 }
