@@ -1,45 +1,44 @@
-# Hjem module with the settings and packages of Pi.
-{ pkgs, ... }:
+{
+  agentsLib,
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  # Pi loads local packages from their path, so it installs nothing at runtime.
-  # Only works for packages without runtime dependencies.
-  pi-simplify = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/pi-simplify/-/pi-simplify-0.2.3.tgz";
-    hash = "sha256-uzGPAOjqmgsMNaoOy34c1wcWYlvzpoTwMzsyrYVNZM8=";
-  };
-
-  pi-review = pkgs.fetchFromGitHub {
-    owner = "earendil-works";
-    repo = "pi-review";
-    rev = "f1de050504936046c0f85b21fec0e0a93ef394eb";
-    hash = "sha256-bvdJjLudTd9YQF8ip30jIvi6MY3MAcw5GXVONx1DLuQ=";
-  };
-
-  settings = {
-    # Never show the changelog. Pi can not store the version it has seen, as the
-    # settings are read-only.
-    lastChangelogVersion = "99.99.99";
-    defaultProvider = "openrouter";
-    defaultModel = "deepseek/deepseek-v4-flash-0731";
-    defaultThinkingLevel = "high";
-    theme = "light";
-    enableInstallTelemetry = false;
-    packages = [
-      "${pi-simplify}"
-      "${pi-review}"
-    ];
-    hideThinkingBlock = false;
-    enabledModels = [
-      "openrouter/qwen/qwen3.7-plus"
-      "openrouter/google/gemini-3.5-flash"
-      "openrouter/google/gemini-3.1-pro-preview"
-      "openrouter/deepseek/deepseek-v4.1-flash"
-      "openrouter/deepseek/deepseek-v4-flash-0731"
-    ];
-  };
+  cfg = config.agents.programs.pi;
+  inherit (config.agents) instructionsFile;
+  json = pkgs.formats.json { };
 in
 {
-  files.".pi/agent/settings.json".source =
-    (pkgs.formats.json { }).generate "pi-settings.json"
-      settings;
+  options.agents.programs.pi = {
+    enable = lib.mkEnableOption "Pi";
+    package = lib.mkPackageOption pkgs [ "llm-agents" "pi" ] { };
+    settings = lib.mkOption {
+      type = lib.types.attrsOf json.type;
+      default = { };
+      description = "JSON object for ~/.pi/agent/settings.json. An empty object leaves the file unmanaged.";
+    };
+    extensions = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = "Directory of extensions to link individually into ~/.pi/agent/extensions.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    packages = [ cfg.package ];
+    files = lib.mkMerge [
+      {
+        ".pi/agent/AGENTS.md" = lib.mkIf (instructionsFile != null) { source = instructionsFile; };
+        ".pi/agent/settings.json" = lib.mkIf (cfg.settings != { }) {
+          generator = json.generate "pi-settings.json";
+          value = cfg.settings;
+        };
+      }
+      (lib.mkIf (cfg.extensions != null) (
+        agentsLib.files.linkEntries cfg.extensions ".pi/agent/extensions"
+      ))
+    ];
+  };
 }

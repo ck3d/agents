@@ -1,31 +1,92 @@
 # agents
 
-Skills, instructions and packages for my coding agents (Claude Code, Codex, Pi,
-Antigravity).
+Skills, instructions and packages for Claude Code, Codex, Pi and Antigravity CLI.
 
-Link every directory in `skills/` to `~/.agents/skills` and `~/.claude/skills`,
-and `AGENTS.global.md` to the global instructions of each agent with [Hjem](https://github.com/feel-co/hjem):
+## Apply the default profile
+
+Use [Hjem](https://github.com/feel-co/hjem) to link the shared skills, global instructions and Pi configuration:
 
 ```sh
 nix run github:ck3d/agents#hjem -- standalone switch --impure \
   --flake github:ck3d/agents --flake-attr hjemConfigurations.default
 ```
 
-The flake needs `--impure` to get your home directory. Hjem moves existing files to
-`.backup-*`.
+The flake needs `--impure` to get your home directory and system.
+Hjem moves existing files to `.backup-*`.
+The CLI applies the manifest; it does not install the agent packages.
 
 ## Use in other flakes
 
+Add `inputs.agents.url = "github:ck3d/agents";` and apply `agents.overlays.default` to your `pkgs` for `llm-agents`, `hjem` and `pi-sandbox`.
+
 | Output | Content |
 | --- | --- |
-| `overlays.default` | `llm-agents`, `hjem` and `pi-sandbox`, needed by the outputs below |
-| `hjemModules.default` | Hjem module with the agents, skills, instructions and Pi configuration, see `hjem.nix` and `pi/` |
-| `lib.mkHome` | Evaluates the Hjem module for `pkgs` and a home `directory`, returns `packages` and `manifestFile` |
-| `homeModules.default` | Home Manager module: installs the agents and `pi-sandbox`, links the skills, instructions and Pi configuration |
+| `hjemModules.agents` | Hjem user module with no packages or files enabled by default |
+| `hjemModules.default` | The same module plus [my profile](profile.nix): all four agents, Node.js, skills, instructions, Pi settings, plugins and extensions |
+| `lib.mkHome` | Standalone evaluator returning `packages`, `manifest` and `manifestFile` |
+| `homeModules.default` | Home Manager integration that installs the default profile and `pi-sandbox` and activates the manifest |
 | `packages.<system>.pi-sandbox` | Runs Pi in a sandbox, see [its README](pkgs/pi-sandbox/README.md) |
 
-Set `agents.extraInstructions` in the `modules` of `lib.mkHome` to add instructions
-that only apply to one environment.
+### Configure a Hjem user
 
-`grilling` and `handoff` are based on
-[mattpocock/skills](https://github.com/mattpocock/skills), see their `LICENSE`.
+Import one module in your Hjem user configuration, for example:
+
+```nix
+hjem.users.alice = {
+  imports = [ agents.hjemModules.agents ];
+  agents = {
+    instructions = "Run the project tests before finishing.";
+    skills = ./skills;
+    programs = {
+      codex.enable = true;
+      pi = {
+        enable = true;
+        settings.theme = "dark";
+        extensions = ./extensions;
+      };
+    };
+  };
+};
+```
+
+Each of `agents.programs.{antigravity-cli,claude-code,codex,pi}` has `enable` and `package` options.
+Packages default to the corresponding `pkgs.llm-agents` entry.
+Codex also installs Bubblewrap on Linux.
+
+Enabled agents share one instructions file.
+Set `agents.instructions` to replace the profile text or `agents.extraInstructions` to append environment-specific lines.
+Empty instructions leave the files unmanaged.
+`agents.skills` links each entry into `~/.agents/skills` and, when Claude Code is enabled, `~/.claude/skills`.
+`agents.programs.pi.extensions` does the same for `~/.pi/agent/extensions`.
+Local entries can coexist with these links; set either directory option to `null` to opt out.
+
+`agents.programs.pi.settings` is a JSON object for `~/.pi/agent/settings.json`.
+Each top-level key overrides its profile default independently, including list values.
+Lists from multiple ordinary definitions merge; use `lib.mkAfter` to control ordering.
+An empty result leaves the file unmanaged; use `lib.mkForce { }` to clear all profile settings.
+
+### Evaluate without NixOS
+
+```nix
+agents.lib.mkHome {
+  inherit pkgs;
+  directory = "/home/alice";
+  modules = [
+    {
+      agents.extraInstructions = "Use the local build cache.";
+      agents.programs.pi.settings.theme = "dark";
+      xdg.config.files."example.txt".text = "example";
+    }
+  ];
+}
+```
+
+`profile` defaults to `true`; set `profile = false` to start with `hjemModules.agents` instead.
+The adapter collects `packages`, `files` and `xdg.{cache,config,data,state}.files` from Hjem user modules.
+It neither installs packages nor activates the manifest.
+
+## Checks
+
+`nix flake check` tests module defaults and overrides, builds the package environment and activates Hjem in a temporary build home to check the links and Pi commands offline.
+
+`grilling` and `handoff` are based on [mattpocock/skills](https://github.com/mattpocock/skills), see their `LICENSE`.

@@ -24,46 +24,15 @@
       pkgsFor = system: nixpkgs.legacyPackages.${system}.extend self.overlays.default;
     in
     {
-      hjemModules.default = ./hjem.nix;
+      hjemModules = {
+        agents = ./modules;
+        default = ./hjem.nix;
+      };
 
-      # Evaluates the Hjem module without NixOS. Returns the packages to install
-      # and the manifest, also as a file for the Hjem CLI.
-      lib.mkHome =
-        {
-          pkgs,
-          # Absolute path of the home directory.
-          directory,
-          # Additional Hjem modules. Only `packages` and `files` have an effect.
-          modules ? [ ],
-        }:
-        let
-          hjem-lib = hjem.hjem-lib.${pkgs.stdenv.hostPlatform.system};
-          inherit
-            (pkgs.lib.evalModules {
-              class = "hjem";
-              specialArgs = { inherit hjem-lib pkgs; };
-              modules = [
-                "${hjem}/modules/common/user.nix"
-                self.hjemModules.default
-                {
-                  inherit directory;
-                  # Hjem moves existing files to `.backup-*`.
-                  clobberFiles = false;
-                }
-              ]
-              ++ modules;
-            })
-            config
-            ;
-        in
-        rec {
-          inherit (config) packages;
-          manifest = {
-            version = 3;
-            files = map hjem-lib.fileToJson (lib.filter (file: file.enable) (lib.attrValues config.files));
-          };
-          manifestFile = pkgs.writeText "agents-manifest.json" (builtins.toJSON manifest);
-        };
+      lib.mkHome = import ./lib/mkHome.nix {
+        inherit hjem;
+        inherit (self) hjemModules;
+      };
 
       homeModules.default = import ./home-manager.nix self.lib.mkHome;
 
