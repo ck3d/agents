@@ -1,0 +1,10 @@
+{
+  "name": "pi-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@earendil-works/pi-review": "https://github.com/earendil-works/pi-review/archive/f1de050504936046c0f85b21fec0e0a93ef394eb.tar.gz",
+    "@tintinweb/pi-subagents": "0.27.0",
+    "pi-simplify": "0.2.3"
+  }
+}
