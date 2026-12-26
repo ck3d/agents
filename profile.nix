@@ -11,17 +11,7 @@ let
     ];
   };
 
-  pi-simplify = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/pi-simplify/-/pi-simplify-0.2.3.tgz";
-    hash = "sha256-uzGPAOjqmgsMNaoOy34c1wcWYlvzpoTwMzsyrYVNZM8=";
-  };
-
-  pi-review = pkgs.fetchFromGitHub {
-    owner = "earendil-works";
-    repo = "pi-review";
-    rev = "f1de050504936046c0f85b21fec0e0a93ef394eb";
-    hash = "sha256-bvdJjLudTd9YQF8ip30jIvi6MY3MAcw5GXVONx1DLuQ=";
-  };
+  pluginNames = lib.attrNames (lib.importJSON ./pi/package.json).dependencies;
 
   settings = {
     # Never show the changelog. Pi can not store the version it has seen, as the
@@ -32,11 +22,7 @@ let
     defaultThinkingLevel = "high";
     theme = "light";
     enableInstallTelemetry = false;
-    packages = [
-      "${pi-simplify}"
-      "${pi-review}"
-      "${pi-plugins}/node_modules/@tintinweb/pi-subagents"
-    ];
+    packages = map (name: "${pi-plugins}/node_modules/${name}") pluginNames;
     hideThinkingBlock = false;
     enabledModels = [
       "openrouter/qwen/qwen3.7-plus"

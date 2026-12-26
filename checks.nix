@@ -110,9 +110,10 @@ in
       !pkgs.stdenv.hostPlatform.isLinux
       || (lib.elem pkgs.bubblewrap home.packages && !lib.elem pkgs.bubblewrap custom.packages);
     pkgs.runCommand "check-agent-modules" { } ''
-      ${lib.getExe pkgs.jq} -e '
+      ${lib.getExe pkgs.jq} -e --slurpfile plugins ${./pi/package.json} '
         .theme == "dark" and .defaultProvider == "openrouter" and
-        .enabledModels == ["first", "second"] and (.packages | length == 3)
+        .enabledModels == ["first", "second"] and
+        ([.packages[] | split("/node_modules/") | last] | sort) == ($plugins[0].dependencies | keys)
       ' ${piSettings.source}
       touch $out
     '';
