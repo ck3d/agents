@@ -112,7 +112,7 @@ in
     pkgs.runCommand "check-agent-modules" { } ''
       ${lib.getExe pkgs.jq} -e '
         .theme == "dark" and .defaultProvider == "openrouter" and
-        .enabledModels == ["first", "second"] and (.packages | length == 2)
+        .enabledModels == ["first", "second"] and (.packages | length == 3)
       ' ${piSettings.source}
       touch $out
     '';
@@ -144,7 +144,7 @@ in
         test -f ~/.pi/agent/extensions/notify.ts
         jq -e '.theme == "light" and (.enabledModels | length > 0)' ~/.pi/agent/settings.json
         echo '{"type":"get_commands"}' | pi --offline --mode rpc > pi.log
-        for command in simplify review; do
+        for command in simplify review agents; do
           jq -e --arg name $command 'select(.command == "get_commands") | .data.commands[] | select(.name == $name)' pi.log
         done
         touch $out

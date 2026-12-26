@@ -1,7 +1,16 @@
 { lib, pkgs, ... }:
 let
   # Pi loads local packages from their path, so it installs nothing at runtime.
-  # Only works for packages without runtime dependencies.
+  # Install runtime dependencies at build time, leaving peer dependencies to Pi.
+  pi-plugins = pkgs.importNpmLock.buildNodeModules {
+    npmRoot = ./pi;
+    inherit (pkgs) nodejs;
+    derivationArgs.npmFlags = [
+      "--legacy-peer-deps"
+      "--ignore-scripts"
+    ];
+  };
+
   pi-simplify = pkgs.fetchzip {
     url = "https://registry.npmjs.org/pi-simplify/-/pi-simplify-0.2.3.tgz";
     hash = "sha256-uzGPAOjqmgsMNaoOy34c1wcWYlvzpoTwMzsyrYVNZM8=";
@@ -26,6 +35,7 @@ let
     packages = [
       "${pi-simplify}"
       "${pi-review}"
+      "${pi-plugins}/node_modules/@tintinweb/pi-subagents"
     ];
     hideThinkingBlock = false;
     enabledModels = [
