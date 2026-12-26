@@ -46,31 +46,51 @@
             };
       };
 
+      overlays.default =
+        final: _:
+        let
+          inherit (final.stdenv.hostPlatform) system;
+        in
+        {
+          llm-agents = llm-agents.packages.${system};
+          inherit (hjem.packages.${system}) hjem;
+          pi-sandbox = final.callPackage ./pkgs/pi-sandbox { };
+          agents-manifest = final.writeText "agents-manifest.json" (
+            builtins.toJSON self.hjemConfigurations.default.manifest
+          );
+        };
+
+      # Function from pkgs to the list of agents and what they need.
+      lib.agentPackages = import ./packages.nix;
+
+      homeModules.default = ./home-manager.nix;
+
       packages = forAllSystems (system: {
-        inherit (hjem.packages.${system}) hjem;
+        inherit (nixpkgs.legacyPackages.${system}.extend self.overlays.default) hjem pi-sandbox;
       });
 
       checks = forAllSystems (
         system:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-          manifest = pkgs.writeText "manifest.json" (
-            builtins.toJSON self.hjemConfigurations.default.manifest
-          );
+          pkgs = nixpkgs.legacyPackages.${system}.extend self.overlays.default;
         in
         {
           format = self.formatter.${system}.check self;
-          manifest =
-            pkgs.runCommand "check-manifest" { nativeBuildInputs = [ self.packages.${system}.hjem ]; }
-              ''
-                export HOME=$PWD
-                hjem activate --impure --manifest ${manifest} --state $PWD/state
-                for skill in ${./skills}/*; do
-                  test -f ~/.agents/skills/''${skill##*/}/SKILL.md
-                  test -f ~/.claude/skills/''${skill##*/}/SKILL.md
-                done
-                touch $out
-              '';
+          inherit (pkgs) pi-sandbox;
+          packages = pkgs.buildEnv {
+            name = "agent-packages";
+            paths = self.lib.agentPackages pkgs;
+            pathsToLink = [ "/bin" ];
+          };
+          manifest = pkgs.runCommand "check-manifest" { nativeBuildInputs = [ pkgs.hjem ]; } ''
+            export HOME=$PWD
+            hjem activate --impure --manifest ${pkgs.agents-manifest} --state $PWD/state
+            for skill in ${./skills}/*; do
+              test -f ~/.agents/skills/''${skill##*/}/SKILL.md
+              test -f ~/.claude/skills/''${skill##*/}/SKILL.md
+            done
+            touch $out
+          '';
         }
       );
 
