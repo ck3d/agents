@@ -1,10 +1,21 @@
 # Home Manager module. Expects the packages of overlays.default.
-{ lib, pkgs, ... }:
+mkHome:
 {
-  # Without --impure, Hjem does not expand ~ and skips the links.
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  home = mkHome {
+    inherit pkgs;
+    directory = config.home.homeDirectory;
+  };
+in
+{
   home.activation.hjem = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${lib.getExe pkgs.hjem} standalone switch --impure --manifest ${pkgs.agents-manifest}
+    run ${lib.getExe pkgs.hjem} standalone switch --manifest ${home.manifestFile}
   '';
 
-  home.packages = import ./packages.nix pkgs ++ [ pkgs.pi-sandbox ];
+  home.packages = home.packages ++ [ pkgs.pi-sandbox ];
 }

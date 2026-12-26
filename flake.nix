@@ -23,28 +23,59 @@
       ];
     in
     {
-      # Hjem only expands `~` with `--impure` and skips these files without it.
-      hjemConfigurations.default.manifest = {
-        version = 3;
-        # Link each skill on its own, as Orca and the agents add skills next to them.
-        files =
-          lib.mapCartesianProduct
-            (
-              { dir, name }:
-              {
-                type = "symlink";
-                source = "${./skills + "/${name}"}";
-                target = "~/${dir}/skills/${name}";
-              }
-            )
-            {
-              dir = [
-                ".agents"
-                ".claude"
-              ];
-              name = lib.attrNames (builtins.readDir ./skills);
-            };
-      };
+      hjemModules.default = ./hjem.nix;
+
+      # Evaluates the Hjem module without NixOS. Returns the packages to install
+      # and the manifest, also as a file for the Hjem CLI.
+      lib.mkHome =
+        {
+          pkgs,
+          # Absolute path of the home directory.
+          directory,
+          # Additional Hjem modules. Only `packages` and `files` have an effect.
+          modules ? [ ],
+        }:
+        let
+          hjem-lib = hjem.hjem-lib.${pkgs.stdenv.hostPlatform.system};
+          inherit
+            (pkgs.lib.evalModules {
+              class = "hjem";
+              specialArgs = { inherit hjem-lib pkgs; };
+              modules = [
+                "${hjem}/modules/common/user.nix"
+                self.hjemModules.default
+                {
+                  inherit directory;
+                  # Hjem moves existing files to `.backup-*`.
+                  clobberFiles = false;
+                }
+              ]
+              ++ modules;
+            })
+            config
+            ;
+        in
+        rec {
+          inherit (config) packages;
+          manifest = {
+            version = 3;
+            files = map hjem-lib.fileToJson (lib.filter (file: file.enable) (lib.attrValues config.files));
+          };
+          manifestFile = pkgs.writeText "agents-manifest.json" (builtins.toJSON manifest);
+        };
+
+      homeModules.default = import ./home-manager.nix self.lib.mkHome;
+
+      # For the Hjem CLI. Needs `--impure` to get the home directory and system.
+      hjemConfigurations.default.manifest =
+        let
+          directory = builtins.getEnv "HOME";
+        in
+        assert lib.assertMsg (directory != "") "Pass --impure to get the home directory";
+        (self.lib.mkHome {
+          inherit directory;
+          pkgs = nixpkgs.legacyPackages.${builtins.currentSystem}.extend self.overlays.default;
+        }).manifest;
 
       overlays.default =
         final: _:
@@ -55,15 +86,7 @@
           llm-agents = llm-agents.packages.${system};
           inherit (hjem.packages.${system}) hjem;
           pi-sandbox = final.callPackage ./pkgs/pi-sandbox { };
-          agents-manifest = final.writeText "agents-manifest.json" (
-            builtins.toJSON self.hjemConfigurations.default.manifest
-          );
         };
-
-      # Function from pkgs to the list of agents and what they need.
-      lib.agentPackages = import ./packages.nix;
-
-      homeModules.default = ./home-manager.nix;
 
       packages = forAllSystems (system: {
         inherit (nixpkgs.legacyPackages.${system}.extend self.overlays.default) hjem pi-sandbox;
@@ -73,18 +96,28 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system}.extend self.overlays.default;
+          home = self.lib.mkHome {
+            inherit pkgs;
+            directory = "/home/test";
+            modules = [ { agents.extraInstructions = "Extra instructions"; } ];
+          };
         in
         {
           format = self.formatter.${system}.check self;
           inherit (pkgs) pi-sandbox;
           packages = pkgs.buildEnv {
             name = "agent-packages";
-            paths = self.lib.agentPackages pkgs;
+            paths = home.packages;
             pathsToLink = [ "/bin" ];
           };
           manifest = pkgs.runCommand "check-manifest" { nativeBuildInputs = [ pkgs.hjem ]; } ''
             export HOME=$PWD
-            hjem activate --impure --manifest ${pkgs.agents-manifest} --state $PWD/state
+            sed "s|/home/test|$HOME|g" ${home.manifestFile} > manifest.json
+            hjem activate --manifest manifest.json --state $PWD/state
+            for file in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md .pi/agent/AGENTS.md; do
+              grep -q "^# Global instructions" ~/$file
+              grep -q "^Extra instructions" ~/$file
+            done
             for skill in ${./skills}/*; do
               test -f ~/.agents/skills/''${skill##*/}/SKILL.md
               test -f ~/.claude/skills/''${skill##*/}/SKILL.md
