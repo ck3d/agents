@@ -1,6 +1,6 @@
 # Everything is readable, but only the paths below are writable. SBPL matches
 # physical paths, so symlinks have to be resolved (/tmp is /private/tmp).
-# See docs/adr/0001-darwin-pi-sandbox-sbpl.md.
+# See README.md.
 profile="(version 1)
 (deny default)
 (allow process-exec)

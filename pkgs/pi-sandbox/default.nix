@@ -1,43 +1,13 @@
 {
   lib,
-  stdenv,
+  pkgs,
   writeShellApplication,
-
-  # stdenv-derived baseline (bash already in function args)
-  bash,
-  bzip2,
-  coreutils,
-  diffutils,
-  findutils,
-  gawk,
-  gnugrep,
-  gnused,
-  gnutar,
-  gzip,
-  patch,
-
-  # pi-specific tools
-  which,
-  curl,
-  direnv,
-  fd,
-  gitMinimal,
-  jq,
-  openssh,
-  ps,
-  python3,
-  ripgrep,
-  file,
-
-  bubblewrap,
-  cacert,
-
-  llm-agents,
 }:
 let
-  # stdenv-derived baseline. See https://nixos.org/manual/nixpkgs/stable/#sec-tools-of-stdenv
-  # Patchelf deliberately excluded — build tool, not a pi runtime tool.
-  runtimeDeps = [
+  # The PATH inside the sandbox.
+  runtimeDeps = with pkgs; [
+    # The tools of stdenv, listed explicitly to not change with nixpkgs.
+    # Without patchelf, which is a build tool.
     bash
     bzip2
     coreutils
@@ -49,13 +19,12 @@ let
     gnutar
     gzip
     patch
-  ]
-  # pi-specific additions — not in stdenv, included because pi or
-  # its agents invoke them directly.
-  ++ [
+
+    # Used by pi or its agents.
     curl
     direnv
     fd
+    file
     gitMinimal
     jq
     openssh
@@ -63,24 +32,22 @@ let
     python3
     ripgrep
     which
-    file
   ];
 
-  inherit (stdenv.hostPlatform) isLinux;
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
 in
 writeShellApplication {
   name = "pi-sandbox";
 
   text = ''
-    pi=${lib.getExe llm-agents.pi}
-    bash=${lib.getExe bash}
-    healthcheck=${./healthcheck.sh}
+    pi=${lib.getExe pkgs.llm-agents.pi}
+    bash=${lib.getExe pkgs.bash}
     runtime_path=${lib.makeBinPath runtimeDeps}
     ${
       if isLinux then
-        "bwrap=${lib.getExe bubblewrap}"
+        "bwrap=${lib.getExe pkgs.bubblewrap}"
       else
-        "ca_bundle=${cacert}/etc/ssl/certs/ca-bundle.crt"
+        "ca_bundle=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
     }
 
     ${builtins.readFile ./common.sh}

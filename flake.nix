@@ -21,6 +21,7 @@
         "aarch64-linux"
         "x86_64-linux"
       ];
+      pkgsFor = system: nixpkgs.legacyPackages.${system}.extend self.overlays.default;
     in
     {
       hjemModules.default = ./hjem.nix;
@@ -74,7 +75,7 @@
         assert lib.assertMsg (directory != "") "Pass --impure to get the home directory";
         (self.lib.mkHome {
           inherit directory;
-          pkgs = nixpkgs.legacyPackages.${builtins.currentSystem}.extend self.overlays.default;
+          pkgs = pkgsFor builtins.currentSystem;
         }).manifest;
 
       overlays.default =
@@ -89,55 +90,14 @@
         };
 
       packages = forAllSystems (system: {
-        inherit (nixpkgs.legacyPackages.${system}.extend self.overlays.default) hjem pi-sandbox;
+        inherit (pkgsFor system) hjem pi-sandbox;
       });
 
       checks = forAllSystems (
         system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system}.extend self.overlays.default;
-          home = self.lib.mkHome {
-            inherit pkgs;
-            directory = "/home/test";
-            modules = [ { agents.extraInstructions = "Extra instructions"; } ];
-          };
-        in
-        {
-          format = self.formatter.${system}.check self;
-          inherit (pkgs) pi-sandbox;
-          packages = pkgs.buildEnv {
-            name = "agent-packages";
-            paths = home.packages;
-            pathsToLink = [ "/bin" ];
-          };
-          manifest =
-            pkgs.runCommand "check-manifest"
-              {
-                nativeBuildInputs = [
-                  pkgs.hjem
-                  pkgs.jq
-                  pkgs.llm-agents.pi
-                ];
-              }
-              ''
-                export HOME=$PWD
-                sed "s|/home/test|$HOME|g" ${home.manifestFile} > manifest.json
-                hjem activate --manifest manifest.json --state $PWD/state
-                for file in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md .pi/agent/AGENTS.md; do
-                  grep -q "^# Global instructions" ~/$file
-                  grep -q "^Extra instructions" ~/$file
-                done
-                for skill in ${./skills}/*; do
-                  test -f ~/.agents/skills/''${skill##*/}/SKILL.md
-                  test -f ~/.claude/skills/''${skill##*/}/SKILL.md
-                done
-                test -f ~/.pi/agent/extensions/notify.ts
-                echo '{"type":"get_commands"}' | pi --offline --mode rpc > pi.log
-                for command in simplify review; do
-                  jq -e --arg name $command 'select(.command == "get_commands") | .data.commands[] | select(.name == $name)' pi.log
-                done
-                touch $out
-              '';
+        import ./checks.nix {
+          inherit self;
+          pkgs = pkgsFor system;
         }
       );
 

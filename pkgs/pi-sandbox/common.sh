@@ -1,21 +1,15 @@
 # Shared by both platforms: decide what to run and build its environment.
 
-case "${1:-}" in
-healthcheck)
-  cmd=("$bash" "$healthcheck")
-  ;;
-exec)
+if [ "${1:-}" = exec ]; then
   shift
   if [ $# -eq 0 ]; then
     echo "usage: pi-sandbox exec <command> [args...]" >&2
     exit 2
   fi
   cmd=("$@")
-  ;;
-*)
+else
   cmd=("$pi" "$@")
-  ;;
-esac
+fi
 
 # Runs inside the sandbox: re-apply the caller's direnv environment, then exec.
 # shellcheck disable=SC2016

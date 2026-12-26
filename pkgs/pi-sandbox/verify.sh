@@ -101,6 +101,27 @@ agent_pid="$SSH_AGENT_PID"
 "$sandbox" exec ssh-add -l >/dev/null 2>&1
 ok "ssh agent is reachable" [ $? -eq 1 ] # 1: no identities, 2: no agent
 
+# what an agent needs to work
+ok "git objects are writable" inside 'echo x | git hash-object -w --stdin >/dev/null'
+if command -v nix >/dev/null; then
+  # storePath makes bash an input, otherwise it is missing in the build sandbox
+  # shellcheck disable=SC2016
+  ok "nix build works" inside 'nix-build --no-out-link -E "derivation {
+    name = \"pi-sandbox-verify\";
+    system = builtins.currentSystem;
+    builder = builtins.storePath \"$BASH\";
+    args = [ \"-c\" \"echo ok > \\\$out\" ];
+  }" >/dev/null'
+else
+  echo "[SKIP] nix build works (no nix)"
+fi
+# certificates of the host would hide a problem inside, so only skip if offline
+if curl -sSfk --max-time 10 https://example.com >/dev/null 2>&1; then
+  ok "HTTPS works" inside 'curl -sSf --max-time 10 https://example.com >/dev/null'
+else
+  echo "[SKIP] HTTPS works (offline)"
+fi
+
 if [ "$(uname)" = Linux ]; then
   echo content >"$outside"
   ok "files in HOME are not visible" not inside "test -e '$outside'"
