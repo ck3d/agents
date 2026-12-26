@@ -1,4 +1,4 @@
-# Hjem module with the agents, their skills and instructions.
+# Hjem module with the agents, their skills, instructions and Pi configuration.
 # Expects the packages of overlays.default.
 {
   config,
@@ -15,6 +15,8 @@ let
   );
 in
 {
+  imports = [ ./pi ];
+
   options.agents.extraInstructions = lib.mkOption {
     type = lib.types.lines;
     default = "";
