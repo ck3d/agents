@@ -45,10 +45,20 @@ let
       { agents.programs.pi.settings.enabledModels = lib.mkAfter [ "second" ]; }
     ];
   };
+  collision = mkHome {
+    profile = false;
+    modules = [
+      {
+        files.".config/test".text = "home";
+        xdg.config.files.test.text = "xdg";
+      }
+    ];
+  };
   xdg = mkHome {
     profile = false;
     modules = [
       {
+        files.".config/test".enable = false;
         xdg = {
           cache.files.test.text = "cache";
           config.files.test.text = "config";
@@ -83,6 +93,7 @@ in
     ];
     assert empty.packages == [ ] && empty.manifest.files == [ ];
     assert !(builtins.tryEval invalid.manifestFile.drvPath).success;
+    assert !(builtins.tryEval collision.manifest.files).success;
     assert minimal.packages == [ pkgs.hello ] && minimal.manifest.files == [ ];
     assert
       targets xdg == map (dir: "${directory}/${dir}/test") [

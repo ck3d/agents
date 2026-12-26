@@ -27,19 +27,23 @@ let
     ;
 
   # Match Hjem's per-user manifest, including custom XDG directories.
-  manifest = {
-    version = 3;
-    files =
-      lib.concatMap
-        (files: map hjem-lib.fileToJson (lib.filter (file: file.enable) (lib.attrValues files)))
-        [
-          config.files
-          config.xdg.cache.files
-          config.xdg.config.files
-          config.xdg.data.files
-          config.xdg.state.files
-        ];
-  };
+  files = lib.concatMap (entries: lib.filter (file: file.enable) (lib.attrValues entries)) [
+    config.files
+    config.xdg.cache.files
+    config.xdg.config.files
+    config.xdg.data.files
+    config.xdg.state.files
+  ];
+  byTarget = builtins.groupBy (file: file.target) files;
+  duplicates = lib.attrNames (lib.filterAttrs (_: entries: lib.length entries > 1) byTarget);
+  manifest =
+    assert lib.assertMsg (
+      duplicates == [ ]
+    ) "Duplicate Hjem manifest targets: ${lib.concatStringsSep ", " duplicates}";
+    {
+      version = 3;
+      files = map hjem-lib.fileToJson files;
+    };
 in
 {
   inherit (config) packages;
