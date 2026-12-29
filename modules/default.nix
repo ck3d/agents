@@ -35,13 +35,11 @@ let
   );
   instructionsFile = pkgs.writeText "AGENTS.md" text;
 
-  # Leave room for local entries alongside the managed ones.
-  linkEntries =
-    source: target:
-    lib.mkIf (source != null) (
-      lib.mapAttrs' (name: _: lib.nameValuePair "${target}/${name}" { source = source + "/${name}"; }) (
-        builtins.readDir source
-      )
+  # Leave room for local skills alongside the managed ones.
+  linkSkills =
+    target:
+    lib.mapAttrs' (name: source: lib.nameValuePair "${target}/${name}" { inherit source; }) (
+      lib.filterAttrs (_: source: source != null) cfg.skills
     );
 
   programModule =
@@ -63,7 +61,7 @@ let
 in
 {
   _class = "hjem";
-  imports = [ (import ./pi.nix linkEntries) ] ++ lib.mapAttrsToList programModule programs;
+  imports = [ ./pi.nix ] ++ lib.mapAttrsToList programModule programs;
 
   options.agents = {
     instructions = lib.mkOption {
@@ -77,14 +75,14 @@ in
       description = "Environment-specific instructions appended to agents.instructions.";
     };
     skills = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
-      default = null;
-      description = "Directory of skills to link individually into ~/.agents/skills and, for Claude Code, ~/.claude/skills.";
+      type = lib.types.attrsOf (lib.types.nullOr lib.types.path);
+      default = { };
+      description = "Skills to link individually into ~/.agents/skills and, for Claude Code, ~/.claude/skills.";
     };
   };
 
   config.files = lib.mkMerge [
-    (linkEntries cfg.skills ".agents/skills")
-    (lib.mkIf cfg.programs.claude-code.enable (linkEntries cfg.skills ".claude/skills"))
+    (linkSkills ".agents/skills")
+    (lib.mkIf cfg.programs.claude-code.enable (linkSkills ".claude/skills"))
   ];
 }

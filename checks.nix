@@ -29,6 +29,11 @@ let
   custom = mkHome {
     modules = [
       {
+        agents.skills = {
+          extra = ./pi/extensions;
+          grilling = pkgs.emptyDirectory;
+          handoff = null;
+        };
         agents.programs = {
           claude-code.enable = false;
           codex.enable = false;
@@ -40,6 +45,9 @@ let
       }
       { agents.programs.pi.settings.enabledModels = lib.mkAfter [ "second" ]; }
     ];
+  };
+  noSkills = mkHome {
+    modules = [ { agents.skills = lib.mkForce { }; } ];
   };
   collision = mkBareHome {
     files.".config/test".text = "home";
@@ -57,9 +65,9 @@ let
     };
   };
   targets = result: map (file: file.target) result.manifest.files;
-  piSettings = lib.findSingle (
-    file: file.target == "${directory}/.pi/agent/settings.json"
-  ) null null custom.manifest.files;
+  fileFor =
+    target: result: lib.findSingle (file: file.target == target) null null result.manifest.files;
+  piSettings = fileFor "${directory}/.pi/agent/settings.json" custom;
 in
 {
   format = self.formatter.${pkgs.stdenv.hostPlatform.system}.check self;
@@ -88,6 +96,14 @@ in
         ".local/share"
         "state"
       ];
+    assert (fileFor "${directory}/.agents/skills/grilling" custom).source == pkgs.emptyDirectory;
+    assert lib.elem "${directory}/.agents/skills/extra" (targets custom);
+    assert !lib.elem "${directory}/.agents/skills/handoff" (targets custom);
+    assert lib.all (
+      target:
+      !lib.hasPrefix "${directory}/.agents/skills/" target
+      && !lib.hasPrefix "${directory}/.claude/skills/" target
+    ) (targets noSkills);
     assert lib.all (
       target:
       !lib.hasPrefix "${directory}/.claude/" target && !lib.hasPrefix "${directory}/.codex/" target
@@ -124,9 +140,9 @@ in
           grep -q "^# Global instructions" ~/$file
           grep -q "^Extra instructions" ~/$file
         done
-        for skill in ${./skills}/*; do
-          test -f ~/.agents/skills/''${skill##*/}/SKILL.md
-          test -f ~/.claude/skills/''${skill##*/}/SKILL.md
+        for skill in grilling handoff; do
+          test -f ~/.agents/skills/$skill/SKILL.md
+          test -f ~/.claude/skills/$skill/SKILL.md
         done
         test -f ~/.pi/agent/extensions/notify.ts
         jq -e '.theme == "light" and (.enabledModels | length > 0)' ~/.pi/agent/settings.json

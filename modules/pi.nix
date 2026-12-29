@@ -1,4 +1,3 @@
-linkEntries:
 {
   config,
   lib,
@@ -31,7 +30,12 @@ in
           value = cfg.settings;
         };
       }
-      (linkEntries cfg.extensions ".pi/agent/extensions")
+      # Leave room for local extensions alongside the managed ones.
+      (lib.mkIf (cfg.extensions != null) (
+        lib.mapAttrs' (
+          name: _: lib.nameValuePair ".pi/agent/extensions/${name}" { source = cfg.extensions + "/${name}"; }
+        ) (builtins.readDir cfg.extensions)
+      ))
     ];
   };
 }
