@@ -26,7 +26,10 @@
     {
       hjemModules = {
         agents = ./modules;
-        default = ./hjem.nix;
+        default.imports = [
+          ./modules
+          ./profile.nix
+        ];
       };
 
       lib.mkHome = import ./lib/mkHome.nix {
