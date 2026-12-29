@@ -3,32 +3,28 @@ let
   inherit (pkgs) lib;
   directory = "/home/test";
   mkHome = args: self.lib.mkHome ({ inherit pkgs directory; } // args);
+  mkBareHome =
+    module:
+    mkHome {
+      profile = false;
+      modules = [ module ];
+    };
   home = mkHome {
     modules = [ { agents.extraInstructions = "Extra instructions"; } ];
   };
-  empty = mkHome { profile = false; };
-  invalid = mkHome {
-    profile = false;
-    modules = [
-      {
-        agents.programs.pi = {
-          enable = true;
-          settings = [ ];
-        };
-      }
-    ];
+  empty = mkBareHome { };
+  invalid = mkBareHome {
+    agents.programs.pi = {
+      enable = true;
+      settings = [ ];
+    };
   };
-  minimal = mkHome {
-    profile = false;
-    modules = [
-      {
-        agents.programs.pi = {
-          enable = true;
-          package = pkgs.hello;
-          settings = { };
-        };
-      }
-    ];
+  minimal = mkBareHome {
+    agents.programs.pi = {
+      enable = true;
+      package = pkgs.hello;
+      settings = { };
+    };
   };
   custom = mkHome {
     modules = [
@@ -45,30 +41,20 @@ let
       { agents.programs.pi.settings.enabledModels = lib.mkAfter [ "second" ]; }
     ];
   };
-  collision = mkHome {
-    profile = false;
-    modules = [
-      {
-        files.".config/test".text = "home";
-        xdg.config.files.test.text = "xdg";
-      }
-    ];
+  collision = mkBareHome {
+    files.".config/test".text = "home";
+    xdg.config.files.test.text = "xdg";
   };
-  xdg = mkHome {
-    profile = false;
-    modules = [
-      {
-        files.".config/test".enable = false;
-        xdg = {
-          cache.files.test.text = "cache";
-          config.files.test.text = "config";
-          data.files.test.text = "data";
-          state.directory = "${directory}/state";
-          state.files.test.text = "state";
-          state.files.skip.enable = false;
-        };
-      }
-    ];
+  xdg = mkBareHome {
+    files.".config/test".enable = false;
+    xdg = {
+      cache.files.test.text = "cache";
+      config.files.test.text = "config";
+      data.files.test.text = "data";
+      state.directory = "${directory}/state";
+      state.files.test.text = "state";
+      state.files.skip.enable = false;
+    };
   };
   targets = result: map (file: file.target) result.manifest.files;
   piSettings = lib.findSingle (
@@ -128,7 +114,7 @@ in
       }
       ''
         export HOME=$PWD
-        sed "s|/home/test|$HOME|g" ${home.manifestFile} > manifest.json
+        sed "s|${directory}|$HOME|g" ${home.manifestFile} > manifest.json
         mkdir -p .agents/skills/local .pi/agent/extensions
         touch .pi/agent/extensions/local.txt
         hjem activate --manifest manifest.json --state $PWD/state
