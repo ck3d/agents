@@ -36,7 +36,7 @@ hjem.users.alice = {
   imports = [ agents.hjemModules.agents ];
   agents = {
     instructions = "Run the project tests before finishing.";
-    skills = ./skills;
+    skills.my-skill = ./skills/my-skill;
     programs = {
       codex.enable = true;
       pi = {
@@ -56,9 +56,11 @@ Codex also installs Bubblewrap on Linux.
 Enabled agents share one instructions file.
 Set `agents.instructions` to replace the profile text or `agents.extraInstructions` to append environment-specific lines.
 Empty instructions leave the files unmanaged.
-`agents.skills` links each entry into `~/.agents/skills` and, when Claude Code is enabled, `~/.claude/skills`.
-`agents.programs.pi.extensions` does the same for `~/.pi/agent/extensions`.
-Local entries can coexist with these links; set either directory option to `null` to opt out.
+`agents.skills` is an attribute set mapping skill names to directories, linked into `~/.agents/skills` and, when Claude Code is enabled, `~/.claude/skills`.
+The default profile includes `grilling` and `handoff` from [mattpocock/skills](https://github.com/mattpocock/skills).
+Set an entry to `null` to disable a profile skill, or use `lib.mkForce { }` to clear all profile skills.
+`agents.programs.pi.extensions` links each entry of a directory into `~/.pi/agent/extensions`; set it to `null` to opt out.
+Local entries can coexist with these links.
 
 `agents.programs.pi.settings` is a JSON object for `~/.pi/agent/settings.json`.
 Each top-level key overrides its profile default independently, including list values.
@@ -88,5 +90,3 @@ It neither installs packages nor activates the manifest.
 ## Checks
 
 `nix flake check` tests module defaults and overrides, builds the package environment and activates Hjem in a temporary build home to check the links and Pi commands offline.
-
-`grilling` and `handoff` are based on [mattpocock/skills](https://github.com/mattpocock/skills), see their `LICENSE`.
