@@ -71,7 +71,7 @@ let
 in
 {
   format = self.formatter.${pkgs.stdenv.hostPlatform.system}.check self;
-  inherit (pkgs) pi-sandbox;
+  inherit (pkgs) agent-sandbox pi-sandbox;
   packages = pkgs.buildEnv {
     name = "agent-packages";
     paths = home.packages;
@@ -153,3 +153,11 @@ in
         touch $out
       '';
 }
+// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
+  lib.mapAttrs' (name: lib.nameValuePair "agent-sandbox-${name}") (
+    import ./pkgs/agent-sandbox/test.nix {
+      inherit pkgs;
+      inherit (pkgs) testers;
+    }
+  )
+)

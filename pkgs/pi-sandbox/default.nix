@@ -1,56 +1,20 @@
+# Pi in agent-sandbox. Kept for existing habits and scripts.
 {
   lib,
-  pkgs,
+  agent-sandbox,
   writeShellApplication,
 }:
-let
-  # The PATH inside the sandbox.
-  runtimeDeps = with pkgs; [
-    # The tools of stdenv, listed explicitly to not change with nixpkgs.
-    # Without patchelf, which is a build tool.
-    bash
-    bzip2
-    coreutils
-    diffutils
-    findutils
-    gawk
-    gnugrep
-    gnused
-    gnutar
-    gzip
-    patch
-
-    # Used by pi or its agents.
-    curl
-    direnv
-    fd
-    file
-    gitMinimal
-    jq
-    openssh
-    ps
-    python3
-    ripgrep
-    which
-  ];
-
-  inherit (pkgs.stdenv.hostPlatform) isLinux;
-in
 writeShellApplication {
   name = "pi-sandbox";
-
   text = ''
-    pi=${lib.getExe pkgs.llm-agents.pi}
-    bash=${lib.getExe pkgs.bash}
-    runtime_path=${lib.makeBinPath runtimeDeps}
-    ${
-      if isLinux then
-        "bwrap=${lib.getExe pkgs.bubblewrap}"
-      else
-        "ca_bundle=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
-    }
-
-    ${builtins.readFile ./common.sh}
-    ${builtins.readFile (if isLinux then ./linux.sh else ./darwin.sh)}
+    if [ "''${1:-}" != exec ]; then
+      exec ${lib.getExe agent-sandbox} -- pi "$@"
+    fi
+    shift
+    if [ $# -eq 0 ]; then
+      echo "usage: pi-sandbox exec <command> [args...]" >&2
+      exit 2
+    fi
+    exec ${lib.getExe agent-sandbox} -- "$@"
   '';
 }

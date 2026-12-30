@@ -17,15 +17,16 @@ The CLI applies the manifest; it does not install the agent packages.
 
 ## Use in other flakes
 
-Add `inputs.agents.url = "github:ck3d/agents";` and apply `agents.overlays.default` to your `pkgs` for `llm-agents`, `hjem` and `pi-sandbox`.
+Add `inputs.agents.url = "github:ck3d/agents";` and apply `agents.overlays.default` to your `pkgs` for `llm-agents`, `hjem`, `agent-sandbox` and `pi-sandbox`.
 
 | Output | Content |
 | --- | --- |
 | `hjemModules.agents` | Hjem user module with no packages or files enabled by default |
 | `hjemModules.default` | The same module plus [my profile](profile.nix): all four agents, Node.js, skills, instructions, Pi settings, plugins and extensions |
 | `lib.mkHome` | Standalone evaluator returning `packages`, `manifest` and `manifestFile` |
-| `homeModules.default` | Home Manager integration that installs the default profile and `pi-sandbox` and activates the manifest |
-| `packages.<system>.pi-sandbox` | Runs Pi in a sandbox, see [its README](pkgs/pi-sandbox/README.md) |
+| `homeModules.default` | Home Manager integration that installs the default profile, `agent-sandbox` and `pi-sandbox` and activates the manifest |
+| `packages.<system>.agent-sandbox` | Runs the agents in a sandbox, see [its README](pkgs/agent-sandbox/README.md) |
+| `packages.<system>.pi-sandbox` | Runs Pi in the same sandbox |
 
 ### Configure a Hjem user
 

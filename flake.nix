@@ -58,11 +58,12 @@
         {
           llm-agents = llm-agents.packages.${system};
           inherit (hjem.packages.${system}) hjem;
+          agent-sandbox = final.callPackage ./pkgs/agent-sandbox { };
           pi-sandbox = final.callPackage ./pkgs/pi-sandbox { };
         };
 
       packages = forAllSystems (system: {
-        inherit (pkgsFor system) hjem pi-sandbox;
+        inherit (pkgsFor system) agent-sandbox hjem pi-sandbox;
       });
 
       checks = forAllSystems (
