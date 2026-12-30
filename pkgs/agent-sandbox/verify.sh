@@ -178,9 +178,11 @@ if [ "$(uname)" = Linux ]; then
   {
     ok "git commondir of a worktree is not writable" not inside 'echo x >"$(git rev-parse --git-dir)/commondir"'
     ok "git directory of a worktree cannot be replaced" not inside 'd=$(git rev-parse --git-dir); mv "$d" "$d.2"'
-    ok "git worktrees cannot be replaced" not inside 'd=$(git rev-parse --git-dir)/..; mv "$(realpath "$d")" /tmp/x'
+    # Within .git, as mv to another file system would copy and delete the content.
+    ok "git worktrees cannot be replaced" not inside 'd=$(git rev-parse --git-dir)/..; d=$(realpath "$d"); mv "$d" "$d.2"'
   }
-  git config extensions.worktreeConfig true
+  # the check below would pass with a broken worktree
+  git config extensions.worktreeConfig true || exit 1
   ok "config.worktree is not writable" not inside 'git config --worktree core.fsmonitor x'
 
   # An agent sets up a repository that points to another directory.
