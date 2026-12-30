@@ -152,6 +152,13 @@ if [ "$(uname)" = Linux ]; then
   ok "state persists" inside 'test -e ~/.cache/"$1" && rm ~/.cache/"$1" ~/.pi/"$1"' -- "$marker"
   ok "state is separate from HOME" [ ! -e "$HOME/.cache/$marker" ]
   ok "--ro shares a file" [ "$("${sandbox[@]}" --ro "$outside" -- cat "$outside")" = content ]
+  mkdir "$scratch/cwd/fixed"
+  "${sandbox[@]}" --ro fixed -- touch fixed/x 2>/dev/null
+  ok "--ro works inside the project" [ ! -e fixed/x ]
+  ok "--ro of a parent keeps the project writable" "${sandbox[@]}" --ro "$scratch" -- touch x
+  # shellcheck disable=SC2016
+  ok "open files of the caller are closed" \
+    [ -z "$(exec 7<"$outside" && inside 'cat <&7')" ]
   "${sandbox[@]}" --ro "$outside" -- bash -c 'echo x >"$1"' -- "$outside" 2>/dev/null
   ok "--ro is read-only" [ "$(cat "$outside")" = content ]
   ok "no capabilities" inside 'grep -q "^CapEff:[[:space:]]*0*$" /proc/self/status'
@@ -160,12 +167,33 @@ if [ "$(uname)" = Linux ]; then
   ok "git config is not writable" not inside 'git config core.fsmonitor x'
   ok "git hooks are not writable" not inside 'touch .git/hooks/pre-commit'
   ok "git directory cannot be replaced" not inside 'mv .git .git2'
+  ok "git commondir is not writable" not inside 'echo ../alt >.git/commondir'
   ok "commits work" inside 'git commit -q --allow-empty -m test && git switch -q -c other'
   git worktree add -q "$scratch/worktree"
   cd "$scratch/worktree" || exit 1
   ok "commits in a worktree work" inside 'git commit -q --allow-empty -m test'
   ok "git config of a worktree is not writable" not inside 'git config core.fsmonitor x'
   ok "git file of a worktree is not writable" not inside 'echo x >.git'
+  # shellcheck disable=SC2016
+  {
+    ok "git commondir of a worktree is not writable" not inside 'echo x >"$(git rev-parse --git-dir)/commondir"'
+    ok "git directory of a worktree cannot be replaced" not inside 'd=$(git rev-parse --git-dir); mv "$d" "$d.2"'
+    ok "git worktrees cannot be replaced" not inside 'd=$(git rev-parse --git-dir)/..; mv "$(realpath "$d")" /tmp/x'
+  }
+  git config extensions.worktreeConfig true
+  ok "config.worktree is not writable" not inside 'git config --worktree core.fsmonitor x'
+
+  # An agent sets up a repository that points to another directory.
+  mkdir "$scratch/redirect" "$scratch/secret"
+  echo content >"$scratch/secret/file"
+  cd "$scratch/redirect" || exit 1
+  inside 'git init -q && git config core.worktree "$1"' -- "$scratch/secret"
+  ok "core.worktree does not share its target" not inside 'test -e "$1"' -- "$scratch/secret/file"
+  git init -q --bare "$scratch/bare"
+  cd "$scratch/bare" || exit 1
+  ok "config of a bare repository is not writable" not inside 'git config core.fsmonitor x'
+  cd "$scratch/cwd/.git" || exit 1
+  ok "git config is not writable from .git" not inside 'git config core.fsmonitor x'
   mkdir -p "$scratch/fake/sub"
   cd "$scratch/fake" || exit 1
   # As if written by an agent, to get at the other repository.

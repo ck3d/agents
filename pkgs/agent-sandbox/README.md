@@ -29,6 +29,8 @@ agent-sandbox --forward 3000 -- codex
 
 The project is the Git repository around the working directory, or only the working directory outside of a repository.
 For a linked worktree, the Git directory of the main repository is writable, too.
+The sandbox creates `.git/commondir` with the default value, as agents could otherwise use the file to replace the configuration.
+Read-only paths of `--ro` can be inside the project.
 The sandbox refuses to start in your home, its parents and hidden directories that are not in a repository.
 
 The environment is cleared except for the variables in `common.sh`.
@@ -55,6 +57,9 @@ It does not make untrusted code safe:
 - Agents can create a nested repository with its own Git configuration. Git then runs commands from it outside, even for `git status` in the project.
   `git config --global diff.ignoreSubmodules dirty` prevents this for `git status` and `git diff`, but not for `git add -A`.
 - In a directory without a repository, agents can create one with their own hooks.
+- Agents can damage the repository and place files of a bare one in the project, whose configuration Git would then read.
+  `git config --global safe.bareRepository explicit` prevents this.
+- The protection of Git covers its usual files. If in doubt, run `git status` and `git diff` inside, too.
 - The Nix daemon runs outside. Fixed-output builds have its network access, including the LAN, and all store paths are readable.
 - With `--host-net`, abstract sockets such as that of X11 are reachable.
 - The kernel is shared.

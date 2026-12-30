@@ -57,6 +57,19 @@ in
     '';
   };
 
+  no-ipv6 = testers.runNixOSTest {
+    name = "agent-sandbox-no-ipv6";
+    nodes.machine = {
+      imports = [ user ];
+      boot.kernelParams = [ "ipv6.disable=1" ];
+    };
+    testScript = helpers + ''
+      machine.wait_for_unit("multi-user.target")
+      machine.succeed("su - alice -c 'mkdir project'")
+      machine.succeed(alice("agent-sandbox -- true"))
+    '';
+  };
+
   # The server is in the LAN and on the Internet.
   network = testers.runNixOSTest {
     name = "agent-sandbox-network";

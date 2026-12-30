@@ -4,7 +4,7 @@
 # Shared by the sandboxes of all projects, but never used outside of them.
 # Otherwise, a hook or cache entry added inside would take effect outside.
 box_home="${XDG_STATE_HOME:-$HOME/.local/state}/agent-sandbox/home"
-mkdir -p "$box_home/.cache"
+[ -d "$box_home" ] || mkdir -p "$box_home/.cache"
 chmod 0700 "$box_home"
 box_home="$(readlink -f "$box_home")"
 
@@ -70,13 +70,36 @@ for file in \
 done
 
 # Git runs commands from the hooks and the configuration, also outside of the
-# sandbox. Mounting the Git directory itself keeps agents from replacing it.
+# sandbox. Mounting a directory on itself keeps agents from replacing it.
 protect_git_dir() {
-  local dir="$1" file
-  [ ! -L "$dir/hooks" ] && [ ! -L "$dir/config" ] || die "symlinks in $dir are not supported"
-  [ -n "$dry_run" ] || mkdir -p "$dir/hooks"
+  local dir="$1" file worktree files
+  for file in "$dir"/{commondir,config,config.worktree,hooks,modules,worktrees}; do
+    [ ! -L "$file" ] || die "$file is a symlink, which is not supported"
+  done
+  files=("$dir"/{commondir,config,hooks,modules})
+  if [ -z "$dry_run" ]; then
+    mkdir -p "$dir/hooks"
+    # Git reads the configuration from the directory named there. Without the
+    # file, agents could create it. This value is the default.
+    [ -e "$dir/commondir" ] || echo . >"$dir/commondir"
+  fi
   mounts+=(--bind "$dir" "$dir")
-  for file in "$dir"/{config,hooks,modules} "$dir"/{,worktrees/*/}config.worktree; do
+  [ ! -d "$dir/worktrees" ] || mounts+=(--bind "$dir/worktrees" "$dir/worktrees")
+  for worktree in "$dir" "$dir"/worktrees/*; do
+    [ -d "$worktree" ] && [ ! -L "$worktree" ] || continue
+    if [ "$worktree" != "$dir" ]; then
+      mounts+=(--bind "$worktree" "$worktree")
+      files+=("$worktree"/{commondir,gitdir})
+    fi
+    # Git only reads this file with the extension.
+    if [ -z "$dry_run" ] && [ ! -e "$worktree/config.worktree" ] &&
+      [ "$(git config --file "$dir/config" --type=bool --get extensions.worktreeConfig)" = true ]; then
+      touch "$worktree/config.worktree"
+    fi
+    files+=("$worktree/config.worktree")
+  done
+  for file in "${files[@]}"; do
+    [ ! -L "$file" ] || die "$file is a symlink, which is not supported"
     [ ! -e "$file" ] || mounts+=(--ro-bind "$file" "$file")
   done
 }
@@ -103,21 +126,33 @@ share_writable() {
     if [[ "$git_dir" = */worktrees/* ]] && [ -f "$git_dir/gitdir" ] &&
       [ "$(cd "$git_dir" && readlink -f "$(cat gitdir)")" = "$dir/.git" ]; then
       protect_git_dir "${git_dir%/worktrees/*}"
+    elif [[ "$git_dir" = "$dir"/* ]] && [ -d "$git_dir" ]; then
+      protect_git_dir "$git_dir"
     else
       echo "agent-sandbox: $dir is not a linked worktree, so Git may not work" >&2
     fi
+  elif is_bare_repo "$dir"; then
+    protect_git_dir "$dir"
   fi
 }
 
-for extra in "${ro[@]}"; do
-  check_path "$extra"
-  mounts+=(--ro-bind "$path" "$path")
-done
+declare -A shares=(["$project"]=rw)
 for extra in "${rw[@]}"; do
   check_path "$extra"
-  share_writable "$path"
+  shares["$path"]=rw
 done
-share_writable "$project"
+for extra in "${ro[@]}"; do
+  check_path "$extra"
+  shares["$path"]=ro
+done
+# Sorted, so that a directory never hides the mounts below it.
+while IFS= read -r -d "" path; do
+  if [ "${shares["$path"]}" = ro ]; then
+    mounts+=(--ro-bind "$path" "$path")
+  else
+    share_writable "$path"
+  fi
+done < <(printf '%s\0' "${!shares[@]}" | LC_ALL=C sort -z)
 mounts+=(--chdir "$cwd")
 
 flags=(
@@ -151,7 +186,7 @@ for family in -4 -6; do
     if [[ $net =~ ^[0-9a-f:.]+(/[0-9]+)?$ && $route != *"via "* ]]; then
       attached+=("$net")
     fi
-  done < <("$ip" "$family" route show)
+  done < <("$ip" "$family" route show 2>/dev/null)
 done
 
 # Runs in the network namespace, before bwrap drops the right to change it.
@@ -165,6 +200,7 @@ setup='
   for net in "$dns" "${@:1:count}"; do
     family=-4
     [[ $net != *:* ]] || family=-6
+    [[ $family = -4 || -e /proc/net/if_inet6 ]] || continue
     "$ip" $family rule add pref 10 to "$net" lookup main
   done
   shift "$count"
@@ -172,6 +208,8 @@ setup='
   shift
   declare -A rejected
   reject() {
+    # The kernel may have IPv6 disabled.
+    [[ $1 = -4 || -e /proc/net/if_inet6 ]] || return 0
     # Several routes may lead to the same network.
     [[ -z ${rejected[$2]:-} ]] || return 0
     rejected[$2]=1

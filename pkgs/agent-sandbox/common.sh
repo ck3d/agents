@@ -77,15 +77,25 @@ check_path() {
   esac
 }
 
+is_bare_repo() { [ -f "$1/HEAD" ] && [ -d "$1/objects" ] && [ -d "$1/refs" ]; }
+
 # The project is the repository around the working directory, or only the latter.
+# Do not ask Git: agents may have set core.worktree to any other directory.
 check_path .
 cwd="$path"
-project="$cwd"
-toplevel="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -n "$toplevel" ] && [ "$(readlink -f "$toplevel")" != "$(readlink -f "$HOME")" ]; then
-  check_path "$toplevel"
-  project="$path"
-else
+project=
+dir="$cwd"
+while [ "$dir" != / ] && [ "$dir" != "$(readlink -f "$HOME")" ]; do
+  # A bare repository named .git belongs to the directory around it.
+  if [ -e "$dir/.git" ] || { [ "${dir##*/}" != .git ] && is_bare_repo "$dir"; }; then
+    check_path "$dir"
+    project="$path"
+    break
+  fi
+  dir="$(dirname "$dir")"
+done
+if [ -z "$project" ]; then
+  project="$cwd"
   # For example ~/.ssh. Repositories are fine, they may contain dotfiles.
   case "$cwd" in
   "$(readlink -f "$HOME")"/.*) die "refusing to share $cwd, as it is hidden and not a repository" ;;
@@ -138,5 +148,14 @@ run() {
     echo
     exit
   fi
+  # Files that the caller has open would stay accessible. Bash reads this script
+  # from 255 and closes it itself.
+  local fd
+  for fd in /dev/fd/*; do
+    fd="${fd##*/}"
+    if [[ "$fd" =~ ^[0-9]+$ ]] && [ "$fd" -gt 2 ] && [ "$fd" -ne 255 ]; then
+      exec {fd}>&-
+    fi
+  done
   exec "$@"
 }
