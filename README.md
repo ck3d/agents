@@ -51,6 +51,7 @@ hjem.users.alice = {
 
 Each of `agents.programs.{antigravity-cli,claude-code,codex,pi}` has `enable` and `package` options.
 Packages default to the corresponding `pkgs.llm-agents` entry.
+The default profile wraps Claude Code to disable its auto memory; set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=0` to enable it.
 Codex also installs Bubblewrap on Linux.
 
 Enabled agents share one instructions file.
