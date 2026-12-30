@@ -76,11 +76,13 @@ in
     name = "agent-packages";
     paths = home.packages;
     pathsToLink = [ "/bin" ];
+    postBuild = ''
+      grep -q CLAUDE_CODE_DISABLE_AUTO_MEMORY $out/bin/claude
+    '';
   };
   modules =
     assert lib.all (pkg: lib.elem pkg home.packages) [
       pkgs.llm-agents.antigravity-cli
-      pkgs.llm-agents.claude-code
       pkgs.llm-agents.codex
       pkgs.llm-agents.pi
       pkgs.nodejs
