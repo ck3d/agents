@@ -17,5 +17,8 @@ in
     run ${lib.getExe pkgs.hjem} standalone switch --manifest ${home.manifestFile}
   '';
 
-  home.packages = home.packages ++ [ pkgs.pi-sandbox ];
+  home.packages = home.packages ++ [
+    pkgs.agent-sandbox
+    pkgs.pi-sandbox
+  ];
 }
