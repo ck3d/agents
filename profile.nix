@@ -7,14 +7,16 @@ let
     hash = "sha256-ej0ATi0BWaAx+83dBwgCQxr9J2L2qEwKhUIeIRJ03Go=";
   };
 
-  # Claude Code writes to its settings.json, so disable auto memory through the
-  # environment instead of managing that file.
+  # Claude Code writes to settings.json, so keep profile settings in the wrapper.
   claude-code = pkgs.symlinkJoin {
     inherit (pkgs.llm-agents.claude-code) name meta;
     paths = [ pkgs.llm-agents.claude-code ];
     nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
     postBuild = ''
-      wrapProgram $out/bin/claude --set-default CLAUDE_CODE_DISABLE_AUTO_MEMORY 1
+      wrapProgram $out/bin/claude \
+        --set-default CLAUDE_CODE_DISABLE_AUTO_MEMORY 1 \
+        --add-flag --settings \
+        --add-flag '${builtins.toJSON { outputStyle = "Concise"; }}'
     '';
   };
 in

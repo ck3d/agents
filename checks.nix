@@ -78,6 +78,7 @@ in
     pathsToLink = [ "/bin" ];
     postBuild = ''
       grep -q CLAUDE_CODE_DISABLE_AUTO_MEMORY $out/bin/claude
+      grep -Fq '"outputStyle":"Concise"' $out/bin/claude
     '';
   };
   modules =
