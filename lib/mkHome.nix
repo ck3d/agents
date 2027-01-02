@@ -1,8 +1,7 @@
-{ hjem, hjemModules }:
+hjem:
 {
   pkgs,
   directory,
-  profile ? true,
   modules ? [ ],
 }:
 let
@@ -14,7 +13,7 @@ let
       specialArgs = { inherit hjem-lib pkgs; };
       modules = [
         "${hjem}/modules/common/user.nix"
-        (if profile then hjemModules.default else hjemModules.agents)
+        ../profile.nix
         {
           inherit directory;
           # Hjem moves existing files to `.backup-*`.
@@ -47,6 +46,5 @@ let
 in
 {
   inherit (config) packages;
-  inherit manifest;
   manifestFile = pkgs.writeText "agents-manifest.json" (builtins.toJSON manifest);
 }

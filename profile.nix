@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   mattpocock-skills = pkgs.fetchFromGitHub {
     owner = "mattpocock";
@@ -19,25 +24,45 @@ let
         --add-flag '${builtins.toJSON { outputStyle = "Concise"; }}'
     '';
   };
+
+  skills = dir: {
+    "${dir}/grilling".source = "${mattpocock-skills}/skills/productivity/grilling";
+    "${dir}/handoff".source = "${mattpocock-skills}/skills/productivity/handoff";
+  };
+
+  instructions = pkgs.writeText "AGENTS.md" (
+    builtins.readFile ./AGENTS.global.md
+    + lib.optionalString (config.agents.extraInstructions != "") (
+      "\n" + config.agents.extraInstructions
+    )
+  );
 in
 {
   imports = [ ./pi/profile.nix ];
 
-  packages = [ pkgs.nodejs ];
-  agents = {
-    instructions = lib.mkDefault (builtins.readFile ./AGENTS.global.md);
-    skills = lib.mapAttrs (_: lib.mkDefault) {
-      grilling = "${mattpocock-skills}/skills/productivity/grilling";
-      handoff = "${mattpocock-skills}/skills/productivity/handoff";
-    };
-    programs = {
-      antigravity-cli.enable = lib.mkDefault true;
-      claude-code = {
-        enable = lib.mkDefault true;
-        package = lib.mkDefault claude-code;
-      };
-      codex.enable = lib.mkDefault true;
-      pi.enable = lib.mkDefault true;
-    };
+  options.agents.extraInstructions = lib.mkOption {
+    type = lib.types.lines;
+    default = "";
+    description = "Environment-specific instructions appended to the shared instructions.";
+  };
+
+  config = {
+    packages = [
+      pkgs.nodejs
+      pkgs.llm-agents.antigravity-cli
+      claude-code
+      pkgs.llm-agents.codex
+      pkgs.llm-agents.pi
+    ]
+    ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.bubblewrap;
+
+    files = {
+      ".gemini/GEMINI.md".source = instructions;
+      ".claude/CLAUDE.md".source = instructions;
+      ".codex/AGENTS.md".source = instructions;
+      ".pi/agent/AGENTS.md".source = instructions;
+    }
+    // skills ".agents/skills"
+    // skills ".claude/skills";
   };
 }

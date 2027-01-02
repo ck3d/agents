@@ -24,31 +24,8 @@
       pkgsFor = system: nixpkgs.legacyPackages.${system}.extend self.overlays.default;
     in
     {
-      hjemModules = {
-        agents = ./modules;
-        default.imports = [
-          ./modules
-          ./profile.nix
-        ];
-      };
-
-      lib.mkHome = import ./lib/mkHome.nix {
-        inherit hjem;
-        inherit (self) hjemModules;
-      };
-
+      lib.mkHome = import ./lib/mkHome.nix hjem;
       homeModules.default = import ./home-manager.nix self.lib.mkHome;
-
-      # For the Hjem CLI. Needs `--impure` to get the home directory and system.
-      hjemConfigurations.default.manifest =
-        let
-          directory = builtins.getEnv "HOME";
-        in
-        assert lib.assertMsg (directory != "") "Pass --impure to get the home directory";
-        (self.lib.mkHome {
-          inherit directory;
-          pkgs = pkgsFor builtins.currentSystem;
-        }).manifest;
 
       overlays.default =
         final: _:
@@ -59,11 +36,10 @@
           llm-agents = llm-agents.packages.${system};
           inherit (hjem.packages.${system}) hjem;
           agent-sandbox = final.callPackage ./pkgs/agent-sandbox { };
-          pi-sandbox = final.callPackage ./pkgs/pi-sandbox { };
         };
 
       packages = forAllSystems (system: {
-        inherit (pkgsFor system) agent-sandbox hjem pi-sandbox;
+        inherit (pkgsFor system) agent-sandbox;
       });
 
       checks = forAllSystems (

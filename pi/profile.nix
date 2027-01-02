@@ -34,8 +34,8 @@ let
   };
 in
 {
-  agents.programs.pi = {
-    extensions = lib.mkDefault ./extensions;
-    settings = lib.mapAttrs (_: lib.mkDefault) settings;
+  files = {
+    ".pi/agent/settings.json".source = (pkgs.formats.json { }).generate "pi-settings.json" settings;
+    ".pi/agent/extensions/notify.ts".source = ./extensions/notify.ts;
   };
 }
