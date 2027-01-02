@@ -7,11 +7,11 @@ It is meant for agents that you supervise and that work directly on your files.
 cd ~/projects/example
 agent-sandbox            # a shell, start the agents from there
 agent-sandbox -- claude  # or start one directly
+agent-sandbox -- pi
 agent-sandbox --forward 3000 -- codex
 ```
 
 `agent-sandbox --help` lists the options.
-`pi-sandbox [pi arguments]` and `pi-sandbox exec <command>` still work and run Pi or a command in the same sandbox.
 
 ## What is visible inside
 

@@ -26,7 +26,6 @@ let
     users.users.alice.isNormalUser = true;
     environment.systemPackages = [
       pkgs.agent-sandbox
-      pkgs.pi-sandbox
       pkgs.curl
       pkgs.direnv
       pkgs.git
@@ -53,7 +52,7 @@ in
           status, output = machine.execute("su - alice -c 'bash ${./verify.sh}' 2>&1")
           print(output)
           assert status == 0
-          machine.succeed(alice("pi-sandbox --version"))
+          machine.succeed(alice("agent-sandbox -- pi --version"))
     '';
   };
 
